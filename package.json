@@ -1,0 +1,33 @@
+{
+  "name": "vite-plugin-css-editor",
+  "version": "1.0.0",
+  "description": "Vite plugin for live SCSS editing with a browser panel. Edit CSS values directly in the browser and save back to SCSS source files.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "vite-plugin",
+    "css",
+    "scss",
+    "editor",
+    "devtools",
+    "pixel-perfect"
+  ],
+  "author": "pappy",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pappy0708/vite-plugin-css-editor.git"
+  },
+  "peerDependencies": {
+    "vite": ">=4.0.0"
+  },
+  "dependencies": {
+    "glob": ">=10.0.0"
+  }
+}
