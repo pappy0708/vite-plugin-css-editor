@@ -243,15 +243,26 @@ function createPanel() {
 
 /* ===== セレクタ特定 ===== */
 function getBestSelector(el) {
-  // クラス名からBEMセレクタを生成
+  // 有効なクラス名を全て返す
+  const classes = [];
+  for (const cls of el.classList) {
+    if (/^[a-z]/.test(cls) && !cls.startsWith("js-") && !cls.startsWith("css-ed")) {
+      classes.push(`.${cls}`);
+    }
+  }
+  if (classes.length > 0) return classes.join("  ");
+  if (el.id) return `#${el.id}`;
+  return el.tagName.toLowerCase();
+}
+
+// セレクタ表示から最初のクラスだけ取得（パンくず用）
+function getFirstSelector(el) {
   for (const cls of el.classList) {
     if (/^[a-z]/.test(cls) && !cls.startsWith("js-") && !cls.startsWith("css-ed")) {
       return `.${cls}`;
     }
   }
-  // IDがあればID
   if (el.id) return `#${el.id}`;
-  // タグ名
   return el.tagName.toLowerCase();
 }
 
@@ -359,13 +370,62 @@ function initCssEditor() {
       });
       const style = pipWindow.document.createElement("style");
       style.textContent = PANEL_CSS + `
-        html, body { margin: 0; background: #1e1e2e; height: 100%; }
+        html, body { margin: 0; background: #1e1e2e; height: 100%; overflow: hidden; }
         .css-ed { position: static !important; display: flex !important; width: 100% !important;
-          max-height: 100vh !important; border-radius: 0; box-shadow: none; resize: none; }
+          max-height: none !important; height: 100vh; border-radius: 0; box-shadow: none; resize: none; }
         .css-ed__pos-btns { display: none !important; }
         .css-ed__header { cursor: default; }
+        .css-ed__props { max-height: none !important; flex: 1; }
+        .css-ed__responsive-bar {
+          display: flex; gap: 4px; padding: 4px 8px; background: #181825;
+          border-bottom: 1px solid #45475a; flex-wrap: wrap;
+        }
+        .css-ed__responsive-btn {
+          padding: 2px 8px; border-radius: 3px; border: 1px solid #585b70;
+          background: #313244; color: #cdd6f4; cursor: pointer; font-size: 10px;
+        }
+        .css-ed__responsive-btn:hover { background: #45475a; }
+        .css-ed__responsive-btn--active { background: #89b4fa; color: #1e1e2e; border-color: #89b4fa; }
       `;
       pipWindow.document.head.appendChild(style);
+
+      // レスポンシブプリセットバーを追加
+      const responsiveBar = pipWindow.document.createElement("div");
+      responsiveBar.className = "css-ed__responsive-bar";
+      const presets = [
+        { label: "PC", w: null },
+        { label: "SP 390", w: 390 },
+        { label: "SP 375", w: 375 },
+        { label: "SP 320", w: 320 },
+        { label: "Tablet", w: 768 },
+      ];
+      presets.forEach(p => {
+        const btn = pipWindow.document.createElement("button");
+        btn.className = "css-ed__responsive-btn";
+        btn.textContent = p.label;
+        if (!p.w) btn.classList.add("css-ed__responsive-btn--active");
+        btn.addEventListener("click", () => {
+          // メインページのDevToolsレスポンシブモードは操作不可なので
+          // メインページのビューポート幅をCSSで変更
+          const mainDoc = window.document;
+          if (p.w) {
+            mainDoc.documentElement.style.maxWidth = p.w + "px";
+            mainDoc.documentElement.style.margin = "0 auto";
+            mainDoc.documentElement.style.boxShadow = "0 0 0 9999px rgba(0,0,0,0.15)";
+          } else {
+            mainDoc.documentElement.style.maxWidth = "";
+            mainDoc.documentElement.style.margin = "";
+            mainDoc.documentElement.style.boxShadow = "";
+          }
+          responsiveBar.querySelectorAll(".css-ed__responsive-btn").forEach(b => b.classList.remove("css-ed__responsive-btn--active"));
+          btn.classList.add("css-ed__responsive-btn--active");
+          updateMode();
+          statusDisplay.textContent = p.w ? `${p.label} (${p.w}px)` : "PC";
+        });
+        responsiveBar.appendChild(btn);
+      });
+
+      pipWindow.document.body.appendChild(responsiveBar);
       pipWindow.document.body.appendChild(panel);
       panel.classList.add("is-open");
       panel.classList.remove("is-minimized");
@@ -538,8 +598,8 @@ function initCssEditor() {
   updateMode();
   window.addEventListener("resize", updateMode);
 
-  // トグル
-  function toggle() {
+  // トグル（Ctrl+Shift+Eで呼ばれる。キーボードはユーザージェスチャー扱いなのでPiP可能）
+  async function toggle() {
     if (pipWindow) {
       closePiP();
       return;
@@ -547,8 +607,12 @@ function initCssEditor() {
     if (panel.classList.contains("is-open")) {
       panel.classList.remove("is-open");
       stopPicking();
+      return;
+    }
+    // PiP対応なら即PiPで開く
+    if ("documentPictureInPicture" in window) {
+      await openPiP();
     } else {
-      // ビューポート内に収まるよう位置調整
       const vw = window.innerWidth;
       const pw = Math.min(420, vw - 20);
       panel.style.width = pw + "px";
@@ -663,8 +727,8 @@ function initCssEditor() {
       btn.className = "css-ed__breadcrumb-item";
       if (node === el) btn.classList.add("css-ed__breadcrumb-item--active");
       const tag = node.tagName.toLowerCase();
-      const cls = getBestSelector(node);
-      btn.textContent = cls.startsWith(".") ? cls.replace(".", "") : tag;
+      const cls = getFirstSelector(node);
+      btn.textContent = cls.startsWith(".") ? cls.slice(1) : tag;
       btn.title = `${tag}${cls}`;
       btn.addEventListener("click", () => {
         selectedEl = node;
@@ -1181,7 +1245,7 @@ function initCssEditor() {
   };
   // コンソールにヘルプ出力
   console.log(
-    "%c[CSS Editor] Cmd+Shift+L でパネル表示 / Cmd+クリックで要素選択 / コンソール: __cssEditor.select($0)",
+    "%c[CSS Editor] Ctrl+Shift+E → PiPパネル起動 / Cmd+クリックで要素選択 / __cssEditor.select($0)",
     "color: #89b4fa; font-weight: bold",
   );
 }

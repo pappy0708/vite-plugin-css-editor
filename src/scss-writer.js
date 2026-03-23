@@ -5,16 +5,9 @@
 import fs from "node:fs";
 import { resolve } from "node:path";
 import { globSync } from "glob";
+import { projectRoot } from "./paths.js";
 
-let STYLES_DIR = "";
-
-/**
- * SCSSディレクトリを設定
- * @param {string} dir - SCSSソースディレクトリの絶対パス
- */
-export function setStylesDir(dir) {
-  STYLES_DIR = dir;
-}
+const STYLES_DIR = resolve(projectRoot, "src/assets/styles");
 
 /**
  * セレクタ＋プロパティでSCSSファイル内の該当箇所を検索
